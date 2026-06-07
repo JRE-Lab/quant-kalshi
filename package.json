@@ -1,0 +1,11 @@
+{
+  "name": "quant-kalshi",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Quantitative trading and risk system for Kalshi BTC prediction markets.",
+  "scripts": {
+    "start": "node src/server/index.js",
+    "agents": "node agents/runner.js",
+    "backtest": "node backtest/walkForward.js"
+  }
+}
