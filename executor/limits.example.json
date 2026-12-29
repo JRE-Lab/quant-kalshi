@@ -1,0 +1,8 @@
+{
+  "max_open_contracts": 5,
+  "max_order_count": 20,
+  "max_daily_loss_usd": 10,
+  "max_orders_per_hour": 10,
+  "series_whitelist": ["KXBTCD"],
+  "live_enabled": false
+}

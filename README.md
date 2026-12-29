@@ -1,44 +1,74 @@
 # Quant-Kalshi
 
-Quant-Kalshi tests whether a probability model is good enough to bet with on a yes/no prediction market, and refuses to bet when it is not.
+The decision layer of my Bitcoin prediction market system: it reads live market data, makes a forecast, and allows a bet only if 30 gates agree.
 
-![Report comparing runs with and without the skill gate, a calibration chart, and the reasons bets were refused](docs/images/report.png)
+![Live check of one market, showing the data sources, the signals and which of the 30 gates passed or blocked](docs/images/gate-check.png)
 
-*Real output from `npm run demo`. The markets are simulated, so the dollar figures are not trading results.*
+*Real output from `npm run check` on live public data.*
 
 ## Why it matters
 
-A model can look smart and still lose money, because the market price is often the better forecast. This project asks the question that matters first: does the model beat the price? If it doesn't, it places no bets.
-
-## What the demo shows
-
-Each row is 100 runs of 3,000 simulated markets, starting with $1,000. The "skill gate" blocks betting unless the model has recently beaten the market price.
-
-| Market | Skill gate | Typical bets | Typical end | Runs that lost money |
-|---|---|---|---|---|
-| Prices are sloppy, so the model has an edge | on | 119 | $1,493 | 23 of 100 |
-| Prices are sloppy, so the model has an edge | off | 125 | $1,585 | 23 of 100 |
-| Prices are sharp, so the model has no edge | on | 0 | $1,000 | 20 of 100 |
-| Prices are sharp, so the model has no edge | off | 50 | $933 | 69 of 100 |
-
-The gate costs a little when the model is good and helps a lot when it is not. It is not perfect: some runs still lose money. The simulated edge is also far larger than anything to expect from a real market.
+A trading system needs a good reason to act and many reasons not to. Most of the work in this one went into the second part: refusing stale prices, thin markets, disagreeing signals, and edges that look too good to be true.
 
 ## How it works
 
-1. **Combine.** Three models each give a probability. Those with better recent scores get more weight.
-2. **Correct.** If the model says 80% but is right 70% of the time, its numbers are adjusted. Only past results are used.
-3. **Check.** Ten safety gates must all say yes. Missing or broken data counts as no.
-4. **Size.** The bet is a quarter of the Kelly amount, after fees, and never more than 2% of the bankroll.
-5. **Stop.** Betting halts for the day after a 5% loss, and halts completely after a 15% drop from the peak.
+```mermaid
+flowchart LR
+  A[Data sources] --> B[Signals]
+  B --> C[One forecast]
+  C --> D{30 gates}
+  D -->|any block| E[No bet]
+  D -->|all pass| F[Bet size]
+  F -.->|not connected here| G[Order program]
+```
 
-| File | What is in it |
+1. **Read.** Six public feeds plus the Kalshi market. A feed that fails is left out, never guessed.
+2. **Forecast.** Each signal gives a chance that Bitcoin finishes above the strike. They are combined by weight and confidence.
+3. **Check.** Every gate runs, so you see all the reasons and not just the first. Missing data counts as a block.
+4. **Size.** A reduced Kelly fraction, never above 5%, and cut further in a drawdown.
+
+### The gates
+
+| Group | Gates | What they stop |
+|---|---|---|
+| Market | 5 | Missing or old prices, wide spreads, thin books, coin flips |
+| Price | 3 | Long shots and near-certain contracts |
+| Forecast | 4 | Too few signals, signals that disagree, weak forecasts |
+| Edge | 6 | Edges too small to pay the costs, or too large to believe |
+| Conditions | 5 | Trends, extreme volatility, informed trading, news releases |
+| Timing | 2 | Bets in the final moments |
+| Account | 5 | Too many bets, daily loss, drawdown, repeats |
+
+Every rule and its limits are in [docs/gates.md](docs/gates.md).
+
+### Data sources
+
+Included here. These are free, and none needs a key.
+
+| Source | What it gives |
 |---|---|
-| `src/model.js` | Combining and correcting probabilities |
-| `src/gates.js` | The ten safety gates |
-| `src/sizing.js` | Fees, edge and bet size |
-| `src/scoring.js` | Brier score and calibration |
-| `src/backtest.js` | Walks forward through the markets in order |
-| `src/simulate.js` | Creates the simulated markets |
+| Kalshi | The market: strike, prices, depth and closing time |
+| Coinbase | One-minute prices, recent trades and the order book |
+| Deribit | DVOL, the volatility options traders expect |
+| OKX | Perpetual futures funding rate |
+| alternative.me | Fear and Greed index |
+
+Also connected to the original system at some point, but not included here. Most need a key or a paid plan.
+
+| Source | What it gave |
+|---|---|
+| SynthData | Outside price forecasts, volatility and liquidation estimates |
+| Databento | CME Bitcoin futures order book and trades |
+| CoinGlass | Open interest, liquidations and long/short ratios |
+| Nansen | Large wallet flows |
+| iVolatility | Implied volatility for Bitcoin futures and ETFs |
+| Coinbase Advanced | Live order book stream and futures data |
+| Polymarket | Prices on similar markets and large trader activity |
+| Limitless | Prices on similar markets |
+| CCXT | Funding, open interest and order books across several exchanges |
+| FRED | Dollar index, VIX and S&P 500 |
+| Farside | Daily Bitcoin ETF flows |
+| CryptoPanic | Breaking news |
 
 ## Setup
 
@@ -47,16 +77,28 @@ You need Node.js 20 or newer. There is nothing else to install.
 ```bash
 git clone https://github.com/JRE-Lab/quant-kalshi.git
 cd quant-kalshi
-npm run demo
+npm run check
 ```
 
-Then open `report/index.html`.
+Then open `report/index.html`. For the hourly market, use `npm run check -- --market 1h`. To try it without internet, use `npm run sample`.
+
+| Path | What is in it |
+|---|---|
+| `src/feeds.js` | Data sources |
+| `src/signals.js` | Signals and how they are combined |
+| `src/gates.js` | The gates |
+| `src/settings.js` | The limits |
+| `src/decide.js` | Edge, score and bet size |
+| `executor/` | A separate order program that stops when unsure. [How it works](executor/README.md) |
 
 ## Status
 
-- Working: everything described above, on simulated data.
-- Not included: real market data, a Kalshi connection and order placing. This code cannot trade.
-- I keep my Bitcoin research system private. This is a separate, smaller project that shows the evaluation and safety ideas, not that system's strategy.
+- Working: live checks on 15-minute and hourly markets, all 30 gates, and the order program on paper.
+- `TOXIC_FLOW` needs a paid feed, so it is skipped and marked as skipped.
+- `blackouts.json` ships empty. Add news windows as `{"from": "...", "to": "..."}`.
+- The check has no account access and cannot place a bet. It is not connected to the order program.
+- This is a cleaned-up version, not the full system. The original has about 47,000 lines and many more signals. It is private and currently switched off.
+- Passing the gates does not mean a bet will win. This repository makes no claim about returns.
 
 ## Tests
 
@@ -64,7 +106,7 @@ Then open `report/index.html`.
 npm test
 ```
 
-The 12 tests include a check that every gate refuses missing or broken data, and a check that later results cannot affect earlier decisions.
+The 14 tests include one that makes every gate block, and one that feeds each gate missing and broken values. The order program has 30 tests of its own.
 
 ## How it was built
 
