@@ -1,13 +1,4 @@
 node_modules/
-dist/
+report/
 .env
-.env.local
 *.log
-logs/
-data/*.jsonl
-data/*.json
-!data/.gitkeep
-__pycache__/
-*.pyc
-.venv/
-.DS_Store
