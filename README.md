@@ -41,6 +41,10 @@ flowchart LR
 
 Every rule and its limits are in [docs/gates.md](docs/gates.md).
 
+### The full system
+
+The original also learned how much to trust each signal, smoothed its forecasts, compared exchanges and tested itself on unseen days. [docs/architecture.md](docs/architecture.md) explains how, what went wrong, and which parts are here.
+
 ### Data sources
 
 Included here. These are free, and none needs a key.
@@ -62,6 +66,9 @@ Also connected to the original system at some point, but not included here. Most
 | CoinGlass | Open interest, liquidations and long/short ratios |
 | Nansen | Large wallet flows |
 | iVolatility | Implied volatility for Bitcoin futures and ETFs |
+| Binance | Futures trades, order book and liquidations |
+| Bybit | Futures positioning |
+| Kraken | A second Bitcoin price |
 | Coinbase Advanced | Live order book stream and futures data |
 | Polymarket | Prices on similar markets and large trader activity |
 | Limitless | Prices on similar markets |
@@ -69,6 +76,7 @@ Also connected to the original system at some point, but not included here. Most
 | FRED | Dollar index, VIX and S&P 500 |
 | Farside | Daily Bitcoin ETF flows |
 | CryptoPanic | Breaking news |
+| Alpha Vantage | News sentiment |
 
 ## Setup
 
