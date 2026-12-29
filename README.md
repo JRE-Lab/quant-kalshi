@@ -1,79 +1,76 @@
 # Quant-Kalshi
 
-**An automated quantitative trading and risk-management system for Kalshi Bitcoin prediction markets, built safety-first.**
+Quant-Kalshi tests whether a probability model is good enough to bet with on a yes/no prediction market, and refuses to bet when it is not.
 
-> **Status:** This is a public, sanitized architecture and documentation view of a private production system. Credentials and strategy internals are intentionally omitted, and the modules here are representative stubs. The live system runs in paper / shadow mode, with real-money execution gated behind multiple fail-closed safety flags.
+![Report comparing runs with and without the skill gate, a calibration chart, and the reasons bets were refused](docs/images/report.png)
 
----
+*Real output from `npm run demo`. The markets are simulated, so the dollar figures are not trading results.*
 
-## Overview
+## Why it matters
 
-Quant-Kalshi prices short-horizon Bitcoin outcomes on Kalshi's 15-minute and hourly markets. It fuses many probabilistic submodels into a single calibrated probability, then puts every candidate decision through a deep, fail-closed risk layer before sizing and (optionally) executing. The design priority is not raw signal but **survivability**: most of the system is the safety and evaluation machinery around the forecast, not the forecast itself.
+A model can look smart and still lose money, because the market price is often the better forecast. This project asks the question that matters first: does the model beat the price? If it doesn't, it places no bets.
 
-## Pipeline
+## What the demo shows
 
-```
-feeds  ->  submodels  ->  Brier auto-weighting  ->  raw pModel  ->  ~20 safety gates  ->  Kelly sizing  ->  BET / NOBET
-```
+Each row is 100 runs of 3,000 simulated markets, starting with $1,000. The "skill gate" blocks betting unless the model has recently beaten the market price.
 
-1. **Feeds.** Real-time data from Coinbase (spot), Kalshi (markets), Databento (CME order book), and SynthData (volatility and distribution forecasts).
-2. **Ensemble.** 15+ probabilistic submodels are combined in logit space, weighted by their **rolling Brier score**, so models that have been well-calibrated recently carry more weight.
-3. **Forecast.** The weighted ensemble produces a raw model probability (`pModel`).
-4. **Gates.** Every decision passes through roughly 20 independent safety gates (edge, spread, liquidity, feed-staleness, exposure, loss guard, and more). Any gate can veto, and gates fail closed.
-5. **Sizing.** Surviving bets are sized by a fractional-Kelly rule under hard caps.
-6. **Execution.** Order placement is gated behind dry-run flags; in paper mode no real orders are sent.
+| Market | Skill gate | Typical bets | Typical end | Runs that lost money |
+|---|---|---|---|---|
+| Prices are sloppy, so the model has an edge | on | 119 | $1,493 | 23 of 100 |
+| Prices are sloppy, so the model has an edge | off | 125 | $1,585 | 23 of 100 |
+| Prices are sharp, so the model has no edge | on | 0 | $1,000 | 20 of 100 |
+| Prices are sharp, so the model has no edge | off | 50 | $933 | 69 of 100 |
 
-## Safety and risk architecture
+The gate costs a little when the model is good and helps a lot when it is not. It is not perfect: some runs still lose money. The simulated edge is also far larger than anything to expect from a real market.
 
-This is the heart of the system, and the "risk management" in its name.
+## How it works
 
-- **~20 fail-closed gates.** No single gate failure can let a bad bet through; gates default to NOBET on any uncertainty.
-- **Stream gate.** If any feed goes stale, the system stops betting rather than trading on old data.
-- **Live loss guard.** An independent kill switch halts trading on drawdown, separate from the gates.
-- **Hard caps.** Per-position and daily-risk caps enforced at the execution chokepoint.
-- **Dry-run by default.** Live execution requires explicitly enabling multiple flags; the safe default is paper mode.
+1. **Combine.** Three models each give a probability. Those with better recent scores get more weight.
+2. **Correct.** If the model says 80% but is right 70% of the time, its numbers are adjusted. Only past results are used.
+3. **Check.** Ten safety gates must all say yes. Missing or broken data counts as no.
+4. **Size.** The bet is a quarter of the Kelly amount, after fees, and never more than 2% of the bankroll.
+5. **Stop.** Betting halts for the day after a 5% loss, and halts completely after a 15% drop from the peak.
 
-## Evaluation
+| File | What is in it |
+|---|---|
+| `src/model.js` | Combining and correcting probabilities |
+| `src/gates.js` | The ten safety gates |
+| `src/sizing.js` | Fees, edge and bet size |
+| `src/scoring.js` | Brier score and calibration |
+| `src/backtest.js` | Walks forward through the markets in order |
+| `src/simulate.js` | Creates the simulated markets |
 
-- **Walk-forward backtesting** rather than in-sample fitting.
-- **Calibration and Brier scoring** as the primary quality metrics: being right *and* well-calibrated.
-- **Replay drift tripwire.** Stored decision snapshots are re-run against the current logic to catch silent behavior drift.
+## Setup
 
-## Autonomous monitoring
+You need Node.js 20 or newer. There is nothing else to install.
 
-A set of autonomous Claude-powered agents continuously watch the live system: calibration drift, gate firing rates, decision-versus-replay divergence, and feed health. They observe and alert only; they never place or size trades. See [`agents/README.md`](agents/README.md).
-
-## Tech stack
-
-- **Core engine:** Node.js (real-time loop, feeds, decision pipeline)
-- **Process management:** pm2 on a cloud VPS, running 24/7
-- **Offline evaluation:** Python (calibration, Brier, AUC reporting)
-- **Persistence:** append-only JSON snapshots of every decision for audit and replay
-
-## Repository layout
-
-```
-quant-kalshi/
-├── src/
-│   ├── server/        Express dashboard API (status, decisions) + real-time loop
-│   ├── feeds/         Coinbase, Kalshi, Databento, SynthData
-│   ├── ensemble/      submodels + Brier auto-weighting + logit ensemble
-│   ├── forecast/      builds the raw model probability (pModel)
-│   ├── decision/      makeBetDecision, the ~20 safety gates, Kelly sizing
-│   ├── execution/     order placement (dry-run gated) + settlement
-│   ├── risk/          live loss guard + hard caps
-│   └── util/          logging + config
-├── backtest/          walk-forward harness, replay tripwire, metrics
-├── agents/            autonomous monitoring agents (calibration, drift, gates)
-├── analysis/          Python offline evaluation (calibration, Brier, AUC)
-├── data/              decision snapshots (gitignored)
-├── scripts/           health checks
-└── docs/              architecture, gates, ensemble notes
+```bash
+git clone https://github.com/JRE-Lab/quant-kalshi.git
+cd quant-kalshi
+npm run demo
 ```
 
-## Disclaimer
+Then open `report/index.html`.
 
-This is a personal research and engineering project. It is not financial advice and not an invitation to trade. It is designed to run in paper / shadow mode, and nothing in this repository exposes live credentials or the production strategy.
+## Status
+
+- Working: everything described above, on simulated data.
+- Not included: real market data, a Kalshi connection and order placing. This code cannot trade.
+- I keep my Bitcoin research system private. This is a separate, smaller project that shows the evaluation and safety ideas, not that system's strategy.
+
+## Tests
+
+```bash
+npm test
+```
+
+The 12 tests include a check that every gate refuses missing or broken data, and a check that later results cannot affect earlier decisions.
+
+## How it was built
+
+I designed, directed and tested this project, and built it with AI coding tools.
+
+This is a research project, not financial advice.
 
 ## License
 

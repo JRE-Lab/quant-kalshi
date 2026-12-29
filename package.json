@@ -1,11 +1,13 @@
 {
   "name": "quant-kalshi",
-  "version": "0.1.0",
+  "version": "1.0.0",
+  "description": "Checks whether a probability model is good enough to bet with, using simulated prediction markets.",
+  "type": "module",
   "private": true,
-  "description": "Quantitative trading and risk system for Kalshi BTC prediction markets.",
+  "license": "MIT",
+  "engines": { "node": ">=20" },
   "scripts": {
-    "start": "node src/server/index.js",
-    "agents": "node agents/runner.js",
-    "backtest": "node backtest/walkForward.js"
+    "demo": "node src/demo.js",
+    "test": "node --test"
   }
 }
