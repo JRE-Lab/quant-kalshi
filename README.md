@@ -1,4 +1,4 @@
-# Quant-Kalshi
+# Quantitative Finance
 
 The decision layer of my Bitcoin prediction market system: it reads live market data, makes a forecast, and allows a bet only if 30 gates agree.
 
@@ -83,8 +83,8 @@ Also connected to the original system at some point, but not included here. Most
 You need Node.js 20 or newer. There is nothing else to install.
 
 ```bash
-git clone https://github.com/JRE-Lab/quant-kalshi.git
-cd quant-kalshi
+git clone https://github.com/JRE-Lab/quantitative-finance.git
+cd quantitative-finance
 npm run check
 ```
 
