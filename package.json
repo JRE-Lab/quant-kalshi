@@ -1,5 +1,5 @@
 {
-  "name": "quant-kalshi",
+  "name": "quantitative-finance",
   "version": "2.0.0",
   "description": "The decision layer of my Bitcoin prediction market system: data feeds, signals and the gates that decide whether a bet is allowed.",
   "type": "module",
