@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 jobs:
-  test:
+  gates:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -17,4 +17,14 @@ jobs:
         with:
           node-version: 22
       - run: npm test
-      - run: npm run demo
+      - run: npm run sample
+
+  executor:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install cryptography
+      - run: python executor/test_executor.py

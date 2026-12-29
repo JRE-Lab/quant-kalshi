@@ -1,18 +1,18 @@
-// Small shared helpers. Probabilities are kept away from 0 and 1 so logs stay finite.
-export const clamp = (p, lo = 0.001, hi = 0.999) => Math.min(hi, Math.max(lo, p));
-export const logit = (p) => Math.log(clamp(p) / (1 - clamp(p)));
+export const clamp = (x, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, x));
+export const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
 export const sigmoid = (x) => 1 / (1 + Math.exp(-x));
-export const mean = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : NaN);
+export const logit = (p) => Math.log(p / (1 - p));
 
-/** Repeatable random numbers (mulberry32), so every run of a seed gives the same result. */
-export function random(seed) {
-  let s = seed >>> 0;
-  const uniform = () => {
-    s = (s + 0x6d2b79f5) >>> 0;
-    let t = Math.imul(s ^ (s >>> 15), 1 | s);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-  const normal = () => Math.sqrt(-2 * Math.log(1 - uniform())) * Math.cos(2 * Math.PI * uniform());
-  return { uniform, normal };
+/** Straight-line fit through evenly spaced values: change per step, and how well the line fits (0 to 1). */
+export function trend(ys) {
+  const mx = (ys.length - 1) / 2, my = mean(ys);
+  let sxy = 0, sxx = 0, syy = 0;
+  ys.forEach((y, x) => { sxy += (x - mx) * (y - my); sxx += (x - mx) ** 2; syy += (y - my) ** 2; });
+  return { slope: sxx ? sxy / sxx : 0, fit: sxx && syy ? sxy ** 2 / (sxx * syy) : 0 };
+}
+
+/** Typical price move per square root of a second, from one-minute closes. */
+export function volPerSecond(closes) {
+  const moves = closes.slice(1).map((c, i) => c - closes[i]);
+  return Math.sqrt(mean(moves.map((m) => m * m)) / 60);
 }

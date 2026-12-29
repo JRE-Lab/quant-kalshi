@@ -1,13 +1,14 @@
 {
   "name": "quant-kalshi",
-  "version": "1.0.0",
-  "description": "Checks whether a probability model is good enough to bet with, using simulated prediction markets.",
+  "version": "2.0.0",
+  "description": "The decision layer of my Bitcoin prediction market system: data feeds, signals and the gates that decide whether a bet is allowed.",
   "type": "module",
   "private": true,
   "license": "MIT",
   "engines": { "node": ">=20" },
   "scripts": {
-    "demo": "node src/demo.js",
+    "check": "node src/check.js",
+    "sample": "node src/check.js --sample",
     "test": "node --test"
   }
 }

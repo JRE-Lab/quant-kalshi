@@ -1,4 +1,11 @@
 node_modules/
 report/
+__pycache__/
 .env
 *.log
+*.pem
+*key*.json
+executor/limits.json
+executor/journal.jsonl
+executor/paper_state.json*
+executor/ARM_LIVE_TODAY
